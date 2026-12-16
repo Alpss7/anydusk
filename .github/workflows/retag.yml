@@ -1,0 +1,30 @@
+name: Move release tags to clean history
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: write
+
+jobs:
+  retag:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out all tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Move tags to the release-only tree
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          clean_sha="$(git rev-parse "origin/$DEFAULT_BRANCH")"
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            git tag -f "$tag" "$clean_sha"
+            git push --force origin "refs/tags/$tag:refs/tags/$tag"
+          done < <(git tag --list)
